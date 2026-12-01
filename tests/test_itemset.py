@@ -126,3 +126,33 @@ class TestItemset:
         value = mfe.extract()[1]
 
         assert np.allclose(value, exp_value, equal_nan=True)
+
+    def test_repeated_extract_with_precompute(self):
+        """Calling extract() twice should not mutate precomputed itemsets."""
+        X, y = load_xy(2)
+        mfe = MFE(groups=[GNAME], summary="mean", random_state=1234)
+        mfe.fit(X.values, y.values, precomp_groups=GNAME)
+
+        first = mfe.extract()[1]
+        second = mfe.extract()[1]
+
+        assert np.allclose(first, [0.2, 0.32])
+        assert np.allclose(second, first)
+
+    def test_ft_two_itemset_preserves_precomputed_matrix(self):
+        """ft_two_itemset should not mutate itemset_binary_matrix in place."""
+        C = np.array([[0, 1, 0], [1, 0, 1], [0, 0, 1], [1, 1, 0]])
+        precomp = MFEItemset.precompute_binary_matrix(C)
+        binary_matrix = precomp["itemset_binary_matrix"]
+        orig_len = len(binary_matrix)
+
+        two_vals = MFEItemset.ft_two_itemset(
+            C=C, itemset_binary_matrix=binary_matrix
+        )
+        one_vals = MFEItemset.ft_one_itemset(
+            C=C, itemset_binary_matrix=binary_matrix
+        )
+
+        assert len(binary_matrix) == orig_len
+        assert np.allclose(two_vals, MFEItemset.ft_two_itemset(C=C))
+        assert np.allclose(one_vals, MFEItemset.ft_one_itemset(C=C))
