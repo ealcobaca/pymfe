@@ -36,9 +36,16 @@ class TestErrorsWarnings:
         assert X_out.shape == X.values.shape
 
     @pytest.mark.parametrize(
-        "y", [[0, 0, 1, 1], pd.array([0, 0, 1, 1], dtype="Int64")]
+        "y",
+        [
+            [0, 0, 1, 1],
+            pd.array([0, 0, 1, 1], dtype="Int64"),
+            [0.0, 0.0, 1.0, 1.0],
+            [False, False, True, True],
+            np.array([0, 0, 1, 1], dtype=object),
+        ],
     )
-    def test_check_data_preserves_integer_labels(self, y):
+    def test_check_data_preserves_class_labels(self, y):
         mfe = MFE(groups=["model-based"], features=["leaves"])
         mfe.fit([[1], [2], [3], [4]], y)
 
@@ -46,7 +53,9 @@ class TestErrorsWarnings:
         assert names == ["leaves"]
         assert values == [2]
 
-    @pytest.mark.parametrize("labels", [[1, "1"], [2**64, 2**64 + 1]])
+    @pytest.mark.parametrize(
+        "labels", [[1, "1"], [2**64, 2**64 + 1], [1.25, 1.5]]
+    )
     def test_check_data_keeps_distinct_labels(self, labels):
         _, y = _internal.check_data([[1], [2]], labels)
         assert y.tolist() == labels

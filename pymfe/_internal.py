@@ -1385,12 +1385,16 @@ def check_data(
     if y is not None:
         if not isinstance(y, np.ndarray):
             y = np.array(y, dtype=object)
-            # Classifiers reject object arrays of integers. Keep mixed
-            # labels as objects so that 1 and "1" remain distinct.
-            if pd.api.types.infer_dtype(y, skipna=False) == "integer":
-                y = np.asarray(pd.Series(y.ravel()).infer_objects())
 
         y = y.flatten()
+        # Classifiers reject numeric labels in object arrays. Keep mixed
+        # labels as objects so that 1 and "1" remain distinct.
+        if y.dtype == object and pd.api.types.infer_dtype(y, skipna=False) in (
+            "integer",
+            "floating",
+            "boolean",
+        ):
+            y = np.asarray(pd.Series(y).infer_objects())
 
     if X.ndim == 1:
         X = X.reshape(-1, 1)
