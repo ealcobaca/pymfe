@@ -1220,14 +1220,14 @@ class MFEStatistical:
 
         def calc_sample_cov_mat(N, y, ddof):
             """Calculate the Sample Covariance Matrix for each class."""
-            sample_cov_matrices = np.array(
+            return np.array(
                 [
-                    np.cov(N[y == cl, :], rowvar=False, ddof=ddof)
+                    np.atleast_2d(
+                        np.cov(N[y == cl, :], rowvar=False, ddof=ddof)
+                    )
                     for cl in classes
                 ]
             )
-
-            return np.flip(m=sample_cov_matrices, axis=(0, 1))
 
         def calc_pooled_cov_mat(
             sample_cov_matrices: np.ndarray,
