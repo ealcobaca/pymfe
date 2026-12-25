@@ -1,5 +1,6 @@
 """Module dedicated to extraction of itemset metafeatures."""
 
+import itertools
 import typing as t
 
 import numpy as np
@@ -131,17 +132,10 @@ class MFEItemset:
             sub_dic = cls.precompute_binary_matrix(C)
             itemset_binary_matrix = sub_dic["itemset_binary_matrix"]
 
-        B = itemset_binary_matrix
-
         result = []  # type: t.List[float]
-        while B:
-            Bi = B[0]
-            del B[0]
-            for Bj in B:
-                aux = [
-                    np.sum(np.logical_xor(i, j)) for i in Bi.T for j in Bj.T
-                ]
-                result += aux
+        for Bi, Bj in itertools.combinations(itemset_binary_matrix, 2):
+            aux = [np.sum(np.logical_xor(i, j)) for i in Bi.T for j in Bj.T]
+            result += aux
 
         twoitem_by_attr = np.array(result) / C.shape[0]
 
