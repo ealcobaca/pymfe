@@ -2,6 +2,7 @@
 import pytest
 
 from pymfe.mfe import MFE
+from pymfe.statistical import MFEStatistical
 from tests.utils import load_xy
 import numpy as np
 
@@ -40,7 +41,7 @@ class TestStatistical:
             (0, "range", [2.055151e06, 6.788900e06], True),
             (0, "roy_root", 0.32758839, True),
             (0, "sd", [5.807830e05, 1.920665e06], True),
-            (0, "sd_ratio", np.nan, True),
+            (0, "sd_ratio", 1.00644748, True),
             (0, "skewness", [1.563538e00, 3.244487e-01], True),
             (0, "sparsity", [9.183673e-02, 1.060439e-01], True),
             (0, "t_mean", [1.609781e05, 5.329507e05], True),
@@ -69,7 +70,7 @@ class TestStatistical:
             (0, "range", [2.055151e06, 6.788900e06], False),
             (0, "roy_root", 0.32758839, False),
             (0, "sd", [5.807830e05, 1.920665e06], False),
-            (0, "sd_ratio", np.nan, False),
+            (0, "sd_ratio", 1.00644748, False),
             (0, "skewness", [1.563538e00, 3.244487e-01], False),
             (0, "sparsity", [9.183673e-02, 1.060439e-01], False),
             (0, "t_mean", [1.609781e05, 5.329507e05], False),
@@ -281,6 +282,35 @@ class TestStatistical:
             mfe.fit(X.values, y.values, precomp_groups=None)
             mfe.extract(nr_norm={"failure": failure, "method": test})
 
+    @pytest.mark.parametrize("num_attr", (1, 2, 3, 4))
+    def test_sd_ratio_imbalanced_classes(self, num_attr):
+        """Compare ``sd_ratio`` with the definition of Box's M statistic."""
+        X, y = load_xy(2)
+        # Note: 50, 35 and 20 instances
+        inds = np.r_[0:50, 50:85, 100:120]
+        N = X.values[inds, :num_attr].astype(float)
+        y = y.values[inds]
+
+        freqs = np.array([50, 35, 20])
+        covs = [
+            np.atleast_2d(np.cov(N[y == cl], rowvar=False))
+            for cl in np.unique(y)
+        ]
+        dof = np.sum(freqs - 1)
+        pooled = sum(freq * cov for freq, cov in zip(freqs - 1, covs)) / dof
+        gamma = 1 - (2 * num_attr**2 + 3 * num_attr - 1) / (
+            6 * (num_attr + 1) * (freqs.size - 1)
+        ) * (np.sum(1 / (freqs - 1)) - 1 / dof)
+        m_stat = gamma * sum(
+            freq * np.log(np.linalg.det(pooled) / np.linalg.det(cov))
+            for freq, cov in zip(freqs - 1, covs)
+        )
+
+        assert np.isclose(
+            MFEStatistical.ft_sd_ratio(N, y),
+            np.exp(m_stat / (num_attr * dof)),
+        )
+
     def test_none_cancor(self):
         X, y = load_xy(0)
 
@@ -373,7 +403,7 @@ class TestStatistical:
                     2.055151e06,
                     0.32758839,
                     5.807830e05,
-                    np.nan,
+                    1.00644748,
                     1.563538e00,
                     9.183673e-02,
                     1.609781e05,
@@ -408,7 +438,7 @@ class TestStatistical:
                     2.055151e06,
                     0.32758839,
                     5.807830e05,
-                    np.nan,
+                    1.00644748,
                     1.563538e00,
                     9.183673e-02,
                     1.609781e05,
