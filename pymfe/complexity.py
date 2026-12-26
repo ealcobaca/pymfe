@@ -526,25 +526,37 @@ class MFEComplexity:
         )
         n_neighbors = max(n_neighbors, 1)
 
-        adj_mat = sklearn.neighbors.kneighbors_graph(
-            norm_dist_mat,
-            n_neighbors=n_neighbors,
-            mode="distance",
-            include_self=False,
-            n_jobs=n_jobs,
-            metric="precomputed",
-        ).toarray()
+        adj_mat = (
+            sklearn.neighbors.kneighbors_graph(
+                norm_dist_mat,
+                n_neighbors=n_neighbors,
+                mode="connectivity",
+                include_self=False,
+                n_jobs=n_jobs,
+                metric="precomputed",
+            )
+            .toarray()
+            .astype(bool)
+        )
 
         for inds_cur_cls in cls_inds:
             # Note: filtering out neighbors of distinct classes.
             # 'inds_cur_cls' is a boolean array of shape (num_inst,), where:
             #  inds_cur_cls[i] = 1: i-th instance belongs to the current class;
             #  inds_cur_cls[i] = 0: otherwise.
-            adj_mat[inds_cur_cls] *= inds_cur_cls.astype(float)
+            adj_mat[inds_cur_cls] &= inds_cur_cls
 
-        # Note: element-wise maximum to turn 'adj_mat' symmetric
-        np.maximum(adj_mat, adj_mat.T, out=adj_mat)
-        adj_graph = igraph.Graph.Weighted_Adjacency(adj_mat, mode="undirected")
+        # Note: the edges are given explicitly, instead of building the graph
+        # from a weighted adjacency matrix, since in the latter a distance of
+        # zero (duplicated instances) means that there is no edge.
+        edges = np.argwhere(np.triu(adj_mat | adj_mat.T, k=1))
+        adj_graph = igraph.Graph(
+            n=num_inst,
+            edges=edges.tolist(),
+            edge_attrs={
+                "weight": norm_dist_mat[edges[:, 0], edges[:, 1]].tolist()
+            },
+        )
 
         return adj_graph
 
@@ -1607,8 +1619,12 @@ class MFEComplexity:
         # Note: in the paper, the authors used Prim's algorithm.
         # Our implementation may change it in a future version due to
         # time complexity advantages of Prim's algorithm in this context.
+        # Note: SciPy handles zeros as missing edges, which would disconnect
+        # duplicated instances from each other. Adding a constant to all the
+        # distances prevents this, and does not change the minimum spanning
+        # tree since every spanning tree has the same number of edges.
         mst = scipy.sparse.csgraph.minimum_spanning_tree(
-            csgraph=np.triu(_norm_dist_mat, k=1), overwrite=True
+            csgraph=np.triu(_norm_dist_mat + 1.0, k=1), overwrite=True
         )
 
         node_id_i, node_id_j = np.nonzero(mst)
