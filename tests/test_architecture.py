@@ -570,6 +570,33 @@ class TestArchitecture:
             ~np.isclose(mtf_conf_int_1, mtf_conf_int_2)
         )
 
+    @pytest.mark.parametrize(
+        "kwargs",
+        (
+            {"score": "balanced-accuracy"},
+            {"num_cv_folds": 3},
+            {"shuffle_cv_folds": True},
+            {"lm_sample_frac": 0.5},
+            {"hypparam_model_dt": {"max_depth": 1}},
+            {"random_state": 0},
+        ),
+    )
+    def test_extract_with_confidence_same_settings(self, kwargs):
+        X, y = utils.load_xy(2)
+        # Note: imbalanced, so that the scoring functions are different
+        inds = np.r_[0:50, 50:70, 100:115]
+
+        extractor = MFE(
+            features=["naive_bayes", "one_nn", "random_node", "nodes"],
+            **{"random_state": 16, **kwargs},
+        ).fit(X=X.values[inds], y=y.values[inds])
+
+        mtf_names, mtf_vals = extractor.extract()
+        res = extractor.extract_with_confidence(sample_num=2)
+
+        assert mtf_names == res[0]
+        assert np.allclose(mtf_vals, res[1])
+
     def test_extract_with_confidence_random_state3(self):
         X, y = utils.load_xy(2)
 
