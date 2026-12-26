@@ -232,10 +232,10 @@ class TestStatistical:
             (2, 2, True, "dagostino-pearson", "soft"),
             (0, 0, False, "anderson-darling", "soft"),
             (1, 0, False, "anderson-darling", "soft"),
-            (2, 2, False, "anderson-darling", "soft"),
+            (2, 0, False, "anderson-darling", "soft"),
             (0, 0, True, "anderson-darling", "soft"),
             (1, 0, True, "anderson-darling", "soft"),
-            (2, 2, True, "anderson-darling", "soft"),
+            (2, 0, True, "anderson-darling", "soft"),
             (0, 0, False, "all", "soft"),
             (1, 0, False, "all", "soft"),
             (2, 2, False, "all", "soft"),
@@ -244,10 +244,10 @@ class TestStatistical:
             (2, 2, True, "all", "soft"),
             (0, 0, False, "all", "hard"),
             (1, 0, False, "all", "hard"),
-            (2, 1, False, "all", "hard"),
+            (2, 0, False, "all", "hard"),
             (0, 0, True, "all", "hard"),
             (1, 0, True, "all", "hard"),
-            (2, 1, True, "all", "hard"),
+            (2, 0, True, "all", "hard"),
         ],
     )
     def test_normality_tests(
@@ -264,6 +264,18 @@ class TestStatistical:
         assert np.allclose(
             value, exp_value, atol=0.001, rtol=0.05, equal_nan=True
         )
+
+    @pytest.mark.parametrize(
+        "threshold, exp_value", [(0.05, 0), (0.01, 2)]
+    )
+    def test_anderson_darling_threshold(self, threshold, exp_value):
+        X, y = load_xy(2)
+        mfe = MFE(groups=[GNAME], features="nr_norm").fit(X.values, y.values)
+        value = mfe.extract(
+            nr_norm={"method": "anderson-darling", "threshold": threshold}
+        )[1]
+
+        assert value == [exp_value]
 
     @pytest.mark.parametrize(
         "test, failure",
