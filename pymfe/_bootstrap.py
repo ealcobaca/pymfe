@@ -96,10 +96,11 @@ class BootstrapExtractor:
             # random seeds out of this context
             np.random.seed()
 
+        # Note: numpy uses a 32-bit integer here on Windows
         bootstrap_random_state = (
             self.random_state
             if self.random_state is not None
-            else np.random.randint(np.iinfo(np.uint32).max + 1)
+            else np.random.randint(np.iinfo(np.int32).max)
         )
 
         if self.verbose >= 1:
