@@ -1048,8 +1048,8 @@ class MFEStatistical:
                 # As scipy.stats.anderson gives critical values for fixed
                 # significance levels, then the strategy adopted is to use
                 # the nearest possible from the given threshold as an esti-
-                # mator.
-                stat_index = np.argmin(abs(signif_levels - threshold))
+                # mator. The significance levels are percentages.
+                stat_index = np.argmin(abs(signif_levels / 100 - threshold))
                 crit_val = crit_values[stat_index]
 
                 anderson_stats[attr_ind] = stat_value <= crit_val
