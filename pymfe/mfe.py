@@ -1617,15 +1617,23 @@ class MFE:
 
         # Note: the metafeature extraction random seed will be fixed due
         # to the random indices while bootstrapping the fitted data.
-        _random_state = self.random_state if self.random_state else 1234
+        _random_state = (
+            self.random_state if self.random_state is not None else 1234
+        )
 
         surrogate_extractor = MFE(
             features=self.features,
             groups=self.groups,
             summary=self.summary,
             measure_time=self.timeopt,
+            num_cv_folds=self.num_cv_folds,
+            shuffle_cv_folds=self.shuffle_cv_folds,
+            lm_sample_frac=self.lm_sample_frac,
+            hypparam_model_dt=self.hypparam_model_dt,
             random_state=_random_state,
         )
+        # Note: ``self.score`` is already the scoring function, not its name.
+        surrogate_extractor.score = self.score
 
         bootstrap_extractor = _bootstrap.BootstrapExtractor(
             extractor=surrogate_extractor,
