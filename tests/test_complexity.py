@@ -252,3 +252,24 @@ class TestComplexity:
         _, res = extractor.extract(**args)
 
         assert np.allclose(res, exp_val)
+
+    @pytest.mark.parametrize("precomp_groups", (None, GNAME))
+    @pytest.mark.parametrize(
+        "metric, p", (("cityblock", 1), ("euclidean", 2), ("chebyshev", np.inf))
+    )
+    def test_metrics_without_p(self, metric, p, precomp_groups):
+        """Metrics other than 'minkowski' do not accept the argument 'p'."""
+        features = ["lsc", "n1", "n2", "n3", "n4", "t1"]
+        X, y = load_xy(2)
+
+        def extract(**dist_args):
+            mfe = MFE(groups=[GNAME], features=features, random_state=1234)
+            mfe.fit(
+                X.values, y.values, precomp_groups=precomp_groups, **dist_args
+            )
+            return mfe.extract(**{ft: dist_args for ft in features})[1]
+
+        res = extract(metric=metric)
+
+        assert not np.any(np.isnan(res))
+        assert np.allclose(res, extract(metric="minkowski", p=p))

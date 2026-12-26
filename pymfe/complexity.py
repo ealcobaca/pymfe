@@ -446,6 +446,18 @@ class MFEComplexity:
 
         return precomp_vals
 
+    @staticmethod
+    def _calc_cross_dist(
+        N_a: np.ndarray, N_b: np.ndarray, metric: str, p: t.Union[int, float] = 2
+    ) -> np.ndarray:
+        """Calculate the distances between each pair of rows of two datasets."""
+        if metric == "gower":
+            return gower.gower_matrix(N_a, N_b)
+
+        # Note: SciPy accepts 'p' only with the Minkowski metric.
+        metric_args = {"p": p} if metric == "minkowski" else {}
+        return scipy.spatial.distance.cdist(N_a, N_b, metric=metric, **metric_args)
+
     @classmethod
     def _calc_norm_dist_mat(
         cls,
@@ -475,16 +487,10 @@ class MFEComplexity:
         if N_scaled is None:
             N_scaled = cls._scale_N(N=N)
 
-        if metric == "gower":
-            norm_dist_mat = gower.gower_matrix(N_scaled)
-            return norm_dist_mat, 0.0, 1.0
+        norm_dist_mat = cls._calc_cross_dist(N_scaled, N_scaled, metric=metric, p=p)
 
-        norm_dist_mat = scipy.spatial.distance.cdist(
-            N_scaled,
-            N_scaled,
-            metric=metric,
-            p=p,
-        )
+        if metric == "gower":
+            return norm_dist_mat, 0.0, 1.0
 
         orig_dist_mat_min = float(np.min(norm_dist_mat))
         orig_dist_mat_ptp = float(np.ptp(norm_dist_mat))
@@ -1936,16 +1942,7 @@ class MFEComplexity:
             n_neighbors=n_neighbors, metric="precomputed"
         ).fit(norm_dist_mat, y)
 
-        if metric == "gower":
-            test_dist = gower.gower_matrix(N_interpol, N_scaled)
-
-        else:
-            test_dist = scipy.spatial.distance.cdist(
-                N_interpol,
-                N_scaled,
-                metric=metric,
-                p=p,
-            )
+        test_dist = cls._calc_cross_dist(N_interpol, N_scaled, metric=metric, p=p)
 
         # Note: normalizing test data distances with original data
         # information in order to provide unbiased predictions (i.e.
