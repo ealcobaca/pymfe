@@ -252,3 +252,26 @@ class TestComplexity:
         _, res = extractor.extract(**args)
 
         assert np.allclose(res, exp_val)
+
+    def test_n1_duplicated_instances(self):
+        """Instances at distance zero are neighbors in the spanning tree."""
+        N = np.array([[0, 0, 1, 1, 5, 5]], dtype=float).T
+        y = np.array([0, 0, 0, 0, 1, 1])
+
+        # Note: the only edge between classes connects a '1' to a '5'.
+        assert np.isclose(MFEComplexity.ft_n1(N=N, y=y), 2 / 6)
+
+        # Note: each instance has a duplicate in the other class.
+        N = np.array([[0, 0, 1, 1]], dtype=float).T
+        y = np.array([0, 1, 0, 1])
+        assert np.isclose(MFEComplexity.ft_n1(N=N, y=y), 1.0)
+
+    def test_graph_duplicated_instances(self):
+        """Instances at distance zero are neighbors in the graph."""
+        N = np.array([[0, 0, 0, 1, 1, 1]], dtype=float).T
+        y = np.array([0, 0, 0, 1, 1, 1])
+
+        # Note: the graph is composed by two triangles, one for each class.
+        args = {"N": N, "y": y, "radius_frac": 2}
+        assert np.isclose(MFEComplexity.ft_density(**args), 1 - 6 / 15)
+        assert np.isclose(MFEComplexity.ft_cls_coef(**args), 0.0)
