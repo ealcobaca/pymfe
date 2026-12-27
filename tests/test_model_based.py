@@ -1,7 +1,10 @@
 """Test module for model-based class metafeatures."""
+
 import pytest
 
 from pymfe.mfe import MFE
+from pymfe.model_based import MFEModelBased
+from sklearn.tree import DecisionTreeClassifier
 from tests.utils import load_xy
 import numpy as np
 
@@ -260,6 +263,57 @@ class TestModelBased:
 
         else:
             assert np.allclose(value, exp_value)
+
+    @pytest.mark.parametrize(
+        "y",
+        [
+            [0, 0, 0, 0],
+            [-3, -3, 2, 2],
+            ["a", "a", "b", "b"],
+            [0, 1, 1, 1],
+        ],
+        ids=["zero", "negative", "string", "second_class"],
+    )
+    @pytest.mark.parametrize("precompute", [False, True])
+    def test_leaves_per_class_single_leaf(self, y, precompute):
+        """Keep the only leaf's class with and without a cached table."""
+        model = DecisionTreeClassifier(random_state=1234).fit(
+            np.ones((4, 1)), y
+        )
+        assert model.tree_.node_count == 1
+        table = MFEModelBased.extract_table(model) if precompute else None
+
+        result = MFEModelBased.ft_leaves_per_class(model, dt_info_table=table)
+
+        np.testing.assert_array_equal(result, [1.0])
+
+    @pytest.mark.parametrize("precompute", [False, True])
+    @pytest.mark.parametrize("pretrained", [False, True])
+    def test_leaves_per_class_single_leaf_extraction(
+        self, precompute, pretrained
+    ):
+        """Single-leaf models have a finite mean through both public APIs."""
+        X = np.ones((4, 1))
+        y = np.array([0, 1, 1, 1])
+        mfe = MFE(groups=GNAME, features="leaves_per_class", summary="mean")
+        if pretrained:
+            model = DecisionTreeClassifier(random_state=1234).fit(X, y)
+            result = mfe.extract_from_model(
+                model,
+                arguments_fit={
+                    "precomp_groups": GNAME if precompute else None
+                },
+            )
+        else:
+            mfe.fit(X, y, precomp_groups=GNAME if precompute else None)
+            if not precompute:
+                mfe._precomp_args_ft = {
+                    "dt_model": mfe._precomp_args_ft["dt_model"]
+                }
+            result = mfe.extract()
+
+        assert result[0] == ["leaves_per_class.mean"]
+        np.testing.assert_array_equal(result[1], [1.0])
 
     @pytest.mark.parametrize(
         "dt_id, exp_value, precompute",

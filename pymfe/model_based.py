@@ -568,12 +568,11 @@ class MFEModelBased:
         if dt_info_table is None:
             dt_info_table = cls.extract_table(dt_model=dt_model)
 
-        node_class_ids = dt_info_table[:, 2]
+        node_class_ids = dt_info_table[cls._get_leaf_node_array(dt_model), 2]
 
         _, class_id_freqs = np.unique(node_class_ids, return_counts=True)
 
-        # Note: the id == 0 is not associated to any class.
-        return class_id_freqs[1:] / cls.ft_leaves(dt_model)
+        return class_id_freqs / cls.ft_leaves(dt_model)
 
     @classmethod
     def ft_nodes(cls, dt_model: sklearn.tree.DecisionTreeClassifier) -> int:
