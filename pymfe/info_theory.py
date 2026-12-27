@@ -179,14 +179,19 @@ class MFEInfoTheory:
 
         return scipy.stats.entropy(value_freqs, base=2)
 
+    @staticmethod
+    def _joint_prob(
+        vec_x: np.ndarray, vec_y: np.ndarray, epsilon: float = 1.0e-8
+    ) -> np.ndarray:
+        """Return the smoothed joint probability table for two attributes."""
+        return pd.crosstab(vec_x, vec_y, normalize=True).values + epsilon
+
     @classmethod
     def _calc_joint_ent(
         cls, vec_x: np.ndarray, vec_y: np.ndarray, epsilon: float = 1.0e-8
     ) -> float:
         """Compute joint entropy between ``vec_x`` and ``vec_y``."""
-        joint_prob_mat = (
-            pd.crosstab(vec_y, vec_x, normalize=True).values + epsilon
-        )
+        joint_prob_mat = cls._joint_prob(vec_y, vec_x, epsilon)
 
         joint_ent = np.sum(
             np.multiply(joint_prob_mat, np.log2(joint_prob_mat))
@@ -201,10 +206,13 @@ class MFEInfoTheory:
         """Concentration coefficient between two arrays ``vec_x`` and
         ``vec_y``.
 
-        Used for methods ``ft_class_conc`` and ``ft_attr_conc``.
+        Used for ``ft_class_conc`` when one array contains class labels.
         """
-        pij = pd.crosstab(vec_x, vec_y, normalize=True).values + epsilon
+        return cls._conc_from_table(cls._joint_prob(vec_x, vec_y, epsilon))
 
+    @staticmethod
+    def _conc_from_table(pij: np.ndarray) -> float:
+        """Compute the directional concentration from a probability table."""
         isum = pij.sum(axis=0)
         jsum2 = np.sum(pij.sum(axis=1) ** 2)
 
@@ -219,7 +227,10 @@ class MFEInfoTheory:
         max_attr_num: t.Optional[int] = 12,
         random_state: t.Optional[int] = None,
     ) -> np.ndarray:
-        """Compute concentration coef. of each pair of distinct attributes.
+        """Compute concentration coefficients for ordered attribute pairs.
+
+        Each pair shares one contingency table. Transposing it gives the
+        reverse direction, whose coefficient can differ from the first.
 
         Parameters
         ----------
@@ -262,16 +273,21 @@ class MFEInfoTheory:
                 col_inds, size=max_attr_num, replace=False
             )
 
-        col_permutations = itertools.permutations(col_inds, 2)
+        size = len(col_inds)
+        if size < 2:
+            return np.empty(0)
 
-        attr_conc = np.array(
-            [
-                cls._calc_conc(C[:, ind_attr_a], C[:, ind_attr_b])
-                for ind_attr_a, ind_attr_b in col_permutations
-            ]
-        )
+        # Each row holds one attribute's coefficients in column order,
+        # omitting its diagonal entry. For i < j only j shifts left.
+        attr_conc = np.empty((size, size - 1))
+        for i, j in itertools.combinations(range(size), 2):
+            pij = cls._joint_prob(C[:, col_inds[i]], C[:, col_inds[j]])
+            attr_conc[i, j - 1] = cls._conc_from_table(pij)
+            # Match the original summation order in both directions.
+            order = "F" if pij.flags.f_contiguous else "C"
+            attr_conc[j, i] = cls._conc_from_table(pij.T.copy(order=order))
 
-        return attr_conc
+        return attr_conc.ravel()
 
     @classmethod
     def ft_attr_ent(

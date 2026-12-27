@@ -1,6 +1,10 @@
 """Test module for information theory class metafeatures."""
+from unittest.mock import patch
+
+import pandas as pd
 import pytest
 
+from pymfe.info_theory import MFEInfoTheory
 from pymfe.mfe import MFE
 from tests.utils import load_xy
 import numpy as np
@@ -167,6 +171,34 @@ class TestInfoTheo:
         value = mfe.extract()[1]
 
         np.allclose(value, exp_value, atol=0.001, rtol=0.05, equal_nan=True)
+
+    @pytest.mark.parametrize("num_attr", [0, 1, 2, 4])
+    def test_attr_conc_direction_and_crosstab_count(self, num_attr):
+        """Keep ordered coefficients but count each pair only once."""
+        data = np.array(
+            [
+                [0, 0, 1, 0],
+                [0, 0, 2, 1],
+                [0, 1, 1, 1],
+                [0, 1, 2, 2],
+                [1, 2, 1, 0],
+                [1, 2, 1, 1],
+            ]
+        )[:, :num_attr]
+        expected = [
+            MFEInfoTheory._calc_conc(data[:, i], data[:, j])
+            for i in range(num_attr)
+            for j in range(num_attr)
+            if i != j
+        ]
+
+        with patch("pandas.crosstab", wraps=pd.crosstab) as crosstab:
+            result = MFEInfoTheory.ft_attr_conc(data)
+
+        np.testing.assert_allclose(result, expected)
+        assert crosstab.call_count == num_attr * (num_attr - 1) // 2
+        if num_attr == 2:
+            np.testing.assert_allclose(result, [1.0, 0.5], atol=1e-7)
 
     def test_threshold_attr_conc(self):
         X, y = load_xy(1)
